@@ -31,6 +31,37 @@ describe('speaker tokens', () => {
         expect(speakerToken('111', '  ', false)).toBe('<@111>')
         expect(speakerToken('222', 'Cyan', true)).toBe('Cyan')
     })
+
+    test('a nickname that is a user mention is not copied into the transcript', () => {
+        expect(speakerToken('111', '<@999>', false)).toBe('<@111>')
+        expect(speakerToken('111', 'Ada <@!999> Lovelace', false)).toBe('<@111> (Ada Lovelace)')
+
+        const prompt = formatChatPrompt(
+            toContextLines(
+                [
+                    draft({
+                        id: 'earlier',
+                        author: speakerToken('111', '<@999>', false),
+                        timestamp: NOW - MINUTE,
+                        text: 'earlier',
+                    }),
+                    draft({
+                        id: 'ask',
+                        author: speakerToken('111', '<@999>', false),
+                        timestamp: NOW,
+                        text: "what's my name?",
+                        mentionsBot: true,
+                    }),
+                ],
+                NOW
+            )
+        )
+
+        expect(prompt).toContain('<@111>')
+        expect(prompt).toContain("what's my name?")
+        expect(prompt).not.toContain('<@999>')
+        expect(prompt).not.toContain('<@!999>')
+    })
 })
 
 describe('topic gaps', () => {
