@@ -15,6 +15,7 @@ import { ApiV1 } from './api-v1.js'
 import { installMessageSnapshotGuard } from '../channel/snapshot-cache.js'
 import { GrokManager } from '../grok/grok-manager.js'
 import { isDrawModalCustomId } from '../grok/draw-modal.js'
+import { isReplyMessage } from '../grok/reply-reference.js'
 import { DiscordUtil } from '../util/discord-util.js'
 
 const api = new ApiV1()
@@ -107,6 +108,9 @@ export class ApiManager {
 
     private async isReplyToBot(message: Message): Promise<boolean> {
         if (message.reference == null || message.client.user == null) return false
+        // Pin notifications, context-menu commands, thread starters, and
+        // forwards all set message_reference. Only a user reply continues chat.
+        if (!isReplyMessage(message.type)) return false
         try {
             const referenced = await message.fetchReference()
             return referenced.author.id === message.client.user.id
