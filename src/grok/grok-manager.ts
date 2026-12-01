@@ -16,6 +16,7 @@ import { readResponseBodyWithLimit, ResponseTooLargeError } from '../util/respon
 import { buildDrawModal, parseDrawModalCustomId } from './draw-modal.js'
 import { CYAN_SYSTEM_PROMPT, GrokPrompt } from './model/grok-prompt.js'
 import {
+    allowedMentionIds,
     ChatContextDraft,
     dropRepliesOutside,
     formatAskAboutPrompt,
@@ -342,7 +343,7 @@ export class GrokManager {
             }))
         )
         const text = formatChatPrompt(lines, picked.earlierImageNote)
-        return new GrokPrompt(text, picked.imageUrls, DiscordUtil.mentionIdsIn(text, botId))
+        return new GrokPrompt(text, picked.imageUrls, allowedMentionIds(described.drafts, botId))
     }
 
     /** Context menu Ask Cyan: the selected message and the chain that led to it. */
@@ -394,7 +395,7 @@ export class GrokManager {
         return new GrokPrompt(
             text,
             picked.imageUrls,
-            DiscordUtil.mentionIdsIn(text, start.client.user?.id)
+            allowedMentionIds(describedMessages.drafts, start.client.user?.id)
         )
     }
 
