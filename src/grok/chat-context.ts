@@ -1,11 +1,22 @@
 import { DateUtil } from '../util/date-util.js'
 import { TimeUnit } from '../util/time-unit.js'
 
+/**
+ * Nicknames are plain text. A name of `<@id>` must not become a second mention:
+ * the transcript is scanned for ids the reply is allowed to ping.
+ */
+function nameWithoutUserMentions(name: string): string {
+    return name
+        .replace(/<@!?\d+>/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+}
+
 /** Mention plus display name. The bot stays Cyan so a reply does not ping itself. */
 export function speakerToken(userId: string, name: string, fromBot: boolean): string {
     if (fromBot) return 'Cyan'
     const mention = `<@${userId}>`
-    const trimmed = name.trim()
+    const trimmed = nameWithoutUserMentions(name)
     return trimmed.length === 0 ? mention : `${mention} (${trimmed})`
 }
 
