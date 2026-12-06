@@ -1,7 +1,23 @@
 import {
     isForwardReference,
+    isReplyMessage,
     shouldFollowReplyReference,
 } from '../../target/grok/reply-reference.js'
+
+describe('isReplyMessage', () => {
+    test('only a user reply is a conversation', () => {
+        expect(isReplyMessage(19)).toBe(true)
+        // Forward wrappers are ordinary messages. Pins, thread starters,
+        // context-menu commands, and poll results also reference a message.
+        expect(isReplyMessage(0)).toBe(false)
+        expect(isReplyMessage(6)).toBe(false)
+        expect(isReplyMessage(21)).toBe(false)
+        expect(isReplyMessage(23)).toBe(false)
+        expect(isReplyMessage(46)).toBe(false)
+        expect(isReplyMessage(null)).toBe(false)
+        expect(isReplyMessage(undefined)).toBe(false)
+    })
+})
 
 describe('forward references', () => {
     test('a forward is not a reply, even with snapshots and no type', () => {
