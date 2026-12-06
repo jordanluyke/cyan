@@ -110,6 +110,7 @@ export class ApiManager {
         if (message.reference == null || message.client.user == null) return false
         // Pin notifications, context-menu commands, thread starters, and
         // forwards all set message_reference. Only a user reply continues chat.
+        // Forwards are ordinary messages, so this also covers a forward of Cyan.
         if (!isReplyMessage(message.type)) return false
         try {
             const referenced = await message.fetchReference()

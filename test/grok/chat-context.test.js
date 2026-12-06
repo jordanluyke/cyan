@@ -1,4 +1,5 @@
 import {
+    allowedMentionIds,
     dropRepliesOutside,
     formatAskAboutPrompt,
     formatChatPrompt,
@@ -30,6 +31,114 @@ describe('speaker tokens', () => {
         expect(speakerToken('111', 'Jordan', false)).toBe('<@111> (Jordan)')
         expect(speakerToken('111', '  ', false)).toBe('<@111>')
         expect(speakerToken('222', 'Cyan', true)).toBe('Cyan')
+    })
+
+    test('a nickname that is a user mention is not copied into the transcript', () => {
+        expect(speakerToken('111', '<@999>', false)).toBe('<@111>')
+        expect(speakerToken('111', 'Ada <@!999> Lovelace', false)).toBe('<@111> (Ada Lovelace)')
+
+        const prompt = formatChatPrompt(
+            toContextLines(
+                [
+                    draft({
+                        id: 'earlier',
+                        author: speakerToken('111', '<@999>', false),
+                        timestamp: NOW - MINUTE,
+                        text: 'earlier',
+                    }),
+                    draft({
+                        id: 'ask',
+                        author: speakerToken('111', '<@999>', false),
+                        timestamp: NOW,
+                        text: "what's my name?",
+                        mentionsBot: true,
+                    }),
+                ],
+                NOW
+            )
+        )
+
+        expect(prompt).toContain('<@111>')
+        expect(prompt).toContain("what's my name?")
+        expect(prompt).not.toContain('<@999>')
+        expect(prompt).not.toContain('<@!999>')
+    })
+})
+
+describe('mention allowlist', () => {
+    test('a nickname that is a mention is not the speaker', () => {
+        expect(
+            allowedMentionIds([
+                draft({
+                    id: 'a',
+                    author: speakerToken('111', '<@999>', false),
+                    timestamp: NOW,
+                    text: 'hi <@222>',
+                }),
+            ])
+        ).toEqual(['111', '222'])
+    })
+
+    test('a mention only Cyan wrote stays in the transcript and is not allowlisted', () => {
+        const drafts = [
+            draft({
+                id: 'bot',
+                author: 'Cyan',
+                timestamp: NOW - MINUTE,
+                text: 'hello <@999>',
+                fromBot: true,
+            }),
+            draft({
+                id: 'ask',
+                author: speakerToken('111', 'Ada', false),
+                timestamp: NOW,
+                text: 'say that again',
+                mentionsBot: true,
+            }),
+        ]
+        const prompt = formatChatPrompt(toContextLines(drafts, NOW))
+
+        expect(prompt).toContain('<@999>')
+        expect(allowedMentionIds(drafts, '555')).toEqual(['111'])
+    })
+
+    test('a mention someone wrote stays allowlisted after Cyan repeats it', () => {
+        expect(
+            allowedMentionIds(
+                [
+                    draft({
+                        id: 'a',
+                        author: speakerToken('111', 'Ada', false),
+                        timestamp: NOW - MINUTE,
+                        text: 'ping <@222> please',
+                    }),
+                    draft({
+                        id: 'bot',
+                        author: 'Cyan',
+                        timestamp: NOW,
+                        text: '<@222> hello',
+                        fromBot: true,
+                    }),
+                ],
+                '555'
+            )
+        ).toEqual(['111', '222'])
+    })
+
+    test('the bot id is never allowlisted', () => {
+        expect(
+            allowedMentionIds(
+                [
+                    draft({
+                        id: 'a',
+                        author: speakerToken('111', 'Ada', false),
+                        timestamp: NOW,
+                        text: '<@555> <@111> <@!555>',
+                    }),
+                ],
+                '555'
+            )
+        ).toEqual(['111'])
     })
 })
 
