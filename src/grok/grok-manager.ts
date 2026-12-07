@@ -480,6 +480,9 @@ export class GrokManager {
             const keepFull = !truncate || (fullMessageIds != null && fullMessageIds.has(message.id))
             if (keepFull) images.push({ imageUrls, author, timestamp: message.createdTimestamp })
             const text = this.contextText(message, botId, !keepFull)
+            // Ping allowlist is the author's content only. getMessageText folds in
+            // forwarded snapshots, and Discord does not include the snapshot author.
+            const mentionText = this.authoredMentionText(message, botId, !keepFull)
             const hasImage = keepFull && imageUrls.length > 0
             if (text.length === 0 && !hasImage && !keepFull) continue
             const replyToId = shouldFollowReplyReference(
@@ -495,6 +498,7 @@ export class GrokManager {
                 author,
                 timestamp: message.createdTimestamp,
                 text,
+                mentionText,
                 hasImage,
                 mentionsBot: this.messageMentionsBot(message, botId),
                 fromBot,
@@ -506,7 +510,16 @@ export class GrokManager {
 
     /** Bot pings become a "to Cyan" tag, so a raw mention id is not part of the subject. */
     private contextText(message: Message, botId: string | null, truncate: boolean): string {
-        let content = DiscordUtil.getMessageText(message)
+        return this.limitContextText(DiscordUtil.getMessageText(message), botId, truncate)
+    }
+
+    /** What this author typed. Snapshots and embed fallbacks stay in the prompt only. */
+    private authoredMentionText(message: Message, botId: string | null, truncate: boolean): string {
+        return this.limitContextText(message.content ?? '', botId, truncate)
+    }
+
+    private limitContextText(raw: string, botId: string | null, truncate: boolean): string {
+        let content = raw
         if (botId != null) {
             content = content.replace(new RegExp(`<@!?${botId}>`, 'g'), ' ')
             content = content.replace(/[ \t]{2,}/g, ' ').trim()

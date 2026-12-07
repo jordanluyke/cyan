@@ -22,6 +22,7 @@ function draft(overrides) {
         hasImage: overrides.hasImage ?? false,
         mentionsBot: overrides.mentionsBot ?? false,
         fromBot: overrides.fromBot ?? false,
+        mentionText: overrides.mentionText ?? overrides.text,
         replyToId: overrides.replyToId ?? null,
     }
 }
@@ -76,6 +77,41 @@ describe('mention allowlist', () => {
                     text: 'hi <@222>',
                 }),
             ])
+        ).toEqual(['111', '222'])
+    })
+
+    test('a mention only inside a forwarded snapshot stays visible and is not allowlisted', () => {
+        const drafts = [
+            draft({
+                id: 'fwd',
+                author: speakerToken('111', 'Ada', false),
+                timestamp: NOW,
+                text: 'what did you mean?\n\nForwarded:\nhello <@999>',
+                mentionText: 'what did you mean?',
+                mentionsBot: true,
+            }),
+        ]
+        const prompt = formatChatPrompt(toContextLines(drafts, NOW))
+
+        expect(prompt).toContain('<@999>')
+        expect(prompt).toContain('what did you mean?')
+        expect(allowedMentionIds(drafts, '555')).toEqual(['111'])
+    })
+
+    test('a mention the author typed stays allowlisted when the forward quotes another', () => {
+        expect(
+            allowedMentionIds(
+                [
+                    draft({
+                        id: 'fwd',
+                        author: speakerToken('111', 'Ada', false),
+                        timestamp: NOW,
+                        text: 'ping <@222> please\n\nForwarded:\nhello <@999>',
+                        mentionText: 'ping <@222> please',
+                    }),
+                ],
+                '555'
+            )
         ).toEqual(['111', '222'])
     })
 
