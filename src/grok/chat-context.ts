@@ -25,9 +25,11 @@ export function speakerToken(userId: string, name: string, fromBot: boolean): st
 const SPEAKER_MENTION = /^<@!?(\d+)>/
 
 /**
- * User ids a reply may ping: each speaker, plus mentions that person wrote.
+ * User ids a reply may ping: each speaker, plus mentions that person typed.
  * Lines from Cyan are skipped. A mention the model was talked into sending stays
  * in the transcript, and scanning it would let the next reply notify that person.
+ * Forwarded snapshots are part of `text` but not `mentionText`: Discord omits the
+ * snapshot author, so a forward of Cyan's line cannot be told from anyone else's.
  * Only the leading `<@id>` of a speaker token counts, not a nickname that is itself a mention.
  */
 export function allowedMentionIds(
@@ -46,7 +48,7 @@ export function allowedMentionIds(
     for (const draft of drafts) {
         if (draft.fromBot) continue
         add(SPEAKER_MENTION.exec(draft.author)?.[1])
-        for (const id of DiscordUtil.mentionIdsIn(draft.text, exceptUserId)) add(id)
+        for (const id of DiscordUtil.mentionIdsIn(draft.mentionText, exceptUserId)) add(id)
     }
     return ids
 }
@@ -62,6 +64,12 @@ export interface ChatContextDraft {
     hasImage?: boolean
     mentionsBot?: boolean
     fromBot?: boolean
+    /**
+     * The author's own content, scanned for pings.
+     * `text` also includes forwarded snapshots and embed fallbacks. Those were not
+     * typed on this message, and a snapshot has no author, so they must not grant a ping.
+     */
+    mentionText: string
     /** Same-channel message this one replies to. Null when it is not a reply. */
     replyToId?: string | null
 }
